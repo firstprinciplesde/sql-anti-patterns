@@ -123,6 +123,28 @@ FROM customers c LEFT JOIN orders o ON o.customer_id = c.customer_id AND o.order
 -- COMMAND ----------
 
 -- MAGIC %md
+-- MAGIC The same mistake as a report: every customer and how many orders they placed since September, with 0 for customers who didn't order. The WHERE drops the customers with 0, so the report never shows them.
+
+-- COMMAND ----------
+
+-- CASE A3b wrong val
+SELECT count(*) AS customers, sum(CASE WHEN orders = 0 THEN 1 ELSE 0 END) AS with_zero_orders
+FROM (SELECT c.customer_id, count(o.order_id) AS orders
+      FROM customers c LEFT JOIN orders o ON o.customer_id = c.customer_id
+      WHERE o.order_ts >= TIMESTAMP'2026-09-01'
+      GROUP BY c.customer_id);
+
+-- COMMAND ----------
+
+-- CASE A3b right val
+SELECT count(*) AS customers, sum(CASE WHEN orders = 0 THEN 1 ELSE 0 END) AS with_zero_orders
+FROM (SELECT c.customer_id, count(o.order_id) AS orders
+      FROM customers c LEFT JOIN orders o ON o.customer_id = c.customer_id AND o.order_ts >= TIMESTAMP'2026-09-01'
+      GROUP BY c.customer_id);
+
+-- COMMAND ----------
+
+-- MAGIC %md
 -- MAGIC ## A4: Joining just to test that a row exists
 
 -- COMMAND ----------

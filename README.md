@@ -41,7 +41,7 @@ Free Edition serverless, warm second run. Times move by a few tenths between run
 | # | Mistake | Wrong | Better |
 |---|---|---|---|
 | 1 | join a one-to-many table, then `SUM` | 322,000,000 | aggregate first: 158,000,000 |
-| 2 | `WHERE` on the right side of a `LEFT JOIN` | 93,955 customers | filter in `ON`: 100,000 |
+| 2 | `WHERE` on the right side of a `LEFT JOIN`, in a per-customer order count | 93,955 customers | filter in `ON`: 100,000, 6,045 of them with 0 orders |
 | 3 | `NOT IN` meets one NULL | 0 rows | `NOT EXISTS`: 6,045 |
 | 4 | NULL treated as a value (`<=>`) | 4,460,325 join rows | `=` with clean keys: 460,325 |
 | 5 | ties in a window frame, `LIMIT` with no `ORDER BY` | 172,800 on every tied row | `ROWS` and a tie-breaker: 10, 20, 30 |
@@ -71,6 +71,7 @@ Free Edition serverless, warm second run. Times move by a few tenths between run
 > - Mistake 7: `year()` with `month()`, a `date()` range and `cast AS DATE` still skip files here. It is a cast to a string, or a string compared to a number, that blocks it.
 > - Mistake 9: an equality-correlated subquery is rewritten by the optimizer and is not a mistake. It is the `<` that pairs rows.
 > - Mistake 12: `PRIMARY KEY` and `UNIQUE` are informational and not enforced. `RELY` on `UNIQUE` is in Public Preview.
+> - Mistake 2, `A3b`: added after the main run and checked on a small inline table. The 6,045 is 100,000 minus 93,955, so run it on your copy to see it come out of the query.
 > - Shared serverless and generated data: treat times as a comparison, not a benchmark.
 
 ## What is inside
@@ -80,7 +81,7 @@ Free Edition serverless, warm second run. Times move by a few tenths between run
 | [`00_setup`](notebooks/00_setup.sql) | customers, orders, order items, payments and shipments, with duplicates and NULL keys on purpose |
 | [`01_setup_extra`](notebooks/01_setup_extra.sql) | extra tables for single mistakes: 40 columns wide, written in time order, a clustered copy, text order references |
 | [`02_setup_big`](notebooks/02_setup_big.sql) | one bigger table, 48 million events, for the window function check |
-| [`01_joins`](notebooks/01_joins.sql) | mistakes 1 and 2, plus `SUM(DISTINCT)` and join-then-`DISTINCT` |
+| [`01_joins`](notebooks/01_joins.sql) | mistakes 1 and 2 (`A3b` is the per-customer count version), plus `SUM(DISTINCT)` and join-then-`DISTINCT` |
 | [`02_nulls`](notebooks/02_nulls.sql) | mistakes 3 to 5 |
 | [`03_reading`](notebooks/03_reading.sql) | mistakes 6 and 7 |
 | [`04_operators`](notebooks/04_operators.sql) | mistake 9, plus the `OR` join, a repeated CTE, latest row per key and `ORDER BY` checks |
