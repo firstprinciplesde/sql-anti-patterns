@@ -12,9 +12,9 @@ Code for the First Principles Data Engineering video.
 
 ```mermaid
 flowchart LR
-  A["00_setup<br/>01_setup_extra<br/>mock data"] --> B["03_reading<br/>05_engines<br/>mistakes 1 to 3"]
-  A --> C["01_joins<br/>02_nulls<br/>mistakes 4 to 7"]
-  A --> D["06_dml<br/>mistakes 8 and 9"]
+  A["00_setup<br/>01_setup_extra<br/>mock data"] --> B["02_slow_queries<br/>mistakes 1 to 3"]
+  A --> C["03_wrong_answers<br/>mistakes 4 to 7"]
+  A --> D["04_changing_data<br/>mistakes 8 and 9"]
 ```
 
 ## Try it
@@ -22,7 +22,7 @@ flowchart LR
 1. Sign up for [Databricks Free Edition](https://signup.databricks.com/).
 2. In your workspace, create a **Git folder** with this repo's URL and open `notebooks/`.
 3. Run `00_setup` (about 2 minutes), then `01_setup_extra`.
-4. Run the case notebooks below. Each wrong and fixed query has its own cell, so open **See performance** under it for the query profile.
+4. Run `02`, `03` and `04`, which follow the video's order. Each wrong and fixed query has its own cell, so open **See performance** under it for the query profile.
 
 Mistake 4, as it prints (6,000,000 orders, 10,800,000 payments):
 
@@ -69,32 +69,25 @@ In a notebook, open **See performance** under the cell, pick the statement, then
 > - Mistakes 4 to 7 are not slow. Nothing warns you. Only the answer is wrong.
 > - Mistakes 1 and 2: the wall clock barely moves at this size. The proof is bytes and files read.
 > - Mistake 2: `year()` with `month()`, a `date()` range and `cast AS DATE` still skip files here. It is a cast to a string, or a string compared to a number, that blocks it.
-> - Mistake 5, `A3b`: added after the main run and checked on a small inline table. The 6,045 is 100,000 minus 93,955, so run it on your copy to see it come out of the query.
+> - Mistake 5: the per-customer count was added after the main run and checked on a small inline table. The 6,045 is 100,000 minus 93,955, so run it on your copy to see it come out of the query.
 > - Shared serverless and generated data: treat the numbers as a comparison, not a benchmark.
 
 ## What is inside
 
 | Notebook | What it does |
 |---|---|
-| [`00_setup`](notebooks/00_setup.sql) | customers, orders, order items, payments and shipments, with duplicates and NULL keys on purpose |
-| [`01_setup_extra`](notebooks/01_setup_extra.sql) | extra tables for single mistakes: 40 columns wide, written in time order, a clustered copy, text order references |
-| [`02_setup_big`](notebooks/02_setup_big.sql) | optional: one bigger table, 48 million events, for the extra window function check |
-| [`01_joins`](notebooks/01_joins.sql) | mistakes 4 and 5 (`A3b` is the per-customer count version), plus `SUM(DISTINCT)` and join-then-`DISTINCT` |
-| [`02_nulls`](notebooks/02_nulls.sql) | mistakes 6 and 7, plus `<=>`, ties and `LIMIT` |
-| [`03_reading`](notebooks/03_reading.sql) | mistakes 1 and 2 |
-| [`04_operators`](notebooks/04_operators.sql) | extra checks not in the video: correlated subquery, `OR` join, repeated CTE, latest row per key, `ORDER BY` |
-| [`05_engines`](notebooks/05_engines.sql) | mistake 3, plus `RELY`, ANSI mode and case sensitivity |
-| [`06_dml`](notebooks/06_dml.py) | mistakes 8 and 9 |
-| [`90_proof_runner`](notebooks/90_proof_runner.py) | runs every `-- CASE` cell twice and prints timings and plans (set the `files` widget, for example `01_joins,02_nulls`) |
+| [`00_setup`](notebooks/00_setup.sql) | customers, orders, order items, payments, shipments and a blocked list, with NULL keys and unmatched rows on purpose |
+| [`01_setup_extra`](notebooks/01_setup_extra.sql) | three tables for mistakes 1 to 3: a 40 column table, order references stored as text, a copy of orders clustered by customer |
+| [`02_slow_queries`](notebooks/02_slow_queries.sql) | mistakes 1 to 3 |
+| [`03_wrong_answers`](notebooks/03_wrong_answers.sql) | mistakes 4 to 7 |
+| [`04_changing_data`](notebooks/04_changing_data.py) | mistakes 8 and 9 |
 | [`99_cleanup`](notebooks/99_cleanup.sql) | drops the schema |
-| [`tools/metrics.sh`](tools/metrics.sh) | joins the proof runs to `system.query.history` for rows, bytes, files and spill (needs the Databricks CLI) |
 
 <details>
 <summary>Running the notebooks</summary>
 
-- Run `05_engines` cell by cell. The `CREATE INDEX` cell and the three ANSI-on cells fail on purpose.
-- One subquery cell in `04_operators` takes minutes (an extra check, not in the video).
-- The loop in `06_dml` takes about 4 minutes. Each way has its own cell, so each gets its own query profile.
+- Run mistake 3 in `02_slow_queries` cell by cell. The `CREATE INDEX` cell fails on purpose.
+- The loop in `04_changing_data` takes a few minutes. Each way has its own cell, so each gets its own query profile.
 
 </details>
 

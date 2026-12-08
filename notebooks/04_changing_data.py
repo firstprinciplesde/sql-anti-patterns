@@ -1,28 +1,20 @@
 # Databricks notebook source
 # MAGIC %md
-# MAGIC # Row by row, and MERGE with duplicate keys
-# MAGIC E2: 100 single-row UPDATE statements against one UPDATE. E4: MERGE with duplicate source keys, then with a deduplicated source.
+# MAGIC # Changing data: mistakes 8 and 9
+# MAGIC 100 single-row updates against one update, then a MERGE with two source rows for one key.
 
 # COMMAND ----------
 
-import time
 SCHEMA = "workspace.sql_anti_patterns"
 spark.sql(f"USE {SCHEMA}")
 
 def commits(table):
     return spark.sql(f"DESCRIBE HISTORY {table}").count()
 
-def timed(label, fn):
-    s = time.perf_counter()
-    fn()
-    t = round(time.perf_counter() - s, 2)
-    print(f"{label}: {t} s")
-    return t
-
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC ## E2: 100 UPDATE statements in a loop
+# MAGIC ## Mistake 8: 100 UPDATE statements in a loop
 
 # COMMAND ----------
 
@@ -36,7 +28,7 @@ def loop():
     for i in range(1, 101):
         spark.sql(f"UPDATE scores_loop SET score = customer_id * 2 WHERE customer_id = {i}")
 
-t_loop = timed("loop of 100 UPDATE", loop)
+loop()
 print("commits added:", commits("scores_loop") - base_loop)
 print(spark.sql("SELECT count(*), sum(score) FROM scores_loop").collect()[0])
 
@@ -49,7 +41,7 @@ print(spark.sql("SELECT count(*), sum(score) FROM scores_loop").collect()[0])
 
 fresh("scores_set")
 base_set = commits("scores_set")
-t_set = timed("one UPDATE", lambda: spark.sql("UPDATE scores_set SET score = customer_id * 2"))
+spark.sql("UPDATE scores_set SET score = customer_id * 2")
 print("commits added:", commits("scores_set") - base_set)
 print(spark.sql("SELECT count(*), sum(score) FROM scores_set").collect()[0])
 
@@ -62,8 +54,8 @@ print(spark.sql("SELECT count(*), sum(score) FROM scores_set").collect()[0])
 
 fresh("scores_merge")
 base_merge = commits("scores_merge")
-t_merge = timed("one MERGE from a staged set", lambda: spark.sql(
-    "MERGE INTO scores_merge t USING (SELECT customer_id, customer_id * 2 AS score FROM scores_merge) s ON t.customer_id = s.customer_id WHEN MATCHED THEN UPDATE SET t.score = s.score"))
+spark.sql(
+    "MERGE INTO scores_merge t USING (SELECT customer_id, customer_id * 2 AS score FROM scores_merge) s ON t.customer_id = s.customer_id WHEN MATCHED THEN UPDATE SET t.score = s.score")
 print("commits added:", commits("scores_merge") - base_merge)
 print(spark.sql("SELECT count(*), sum(score) FROM scores_merge").collect()[0])
 
@@ -81,7 +73,7 @@ loop_commits.groupBy("operation").count().show()
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC ## E4: MERGE when the source has two rows for one key
+# MAGIC ## Mistake 9: MERGE when the source has two rows for one key
 
 # COMMAND ----------
 
